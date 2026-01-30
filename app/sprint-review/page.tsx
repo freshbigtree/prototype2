@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { TypingEngine, TypingState } from '../../lib/typing-engine';
 import Confetti from 'react-confetti';
 import { addMistake } from '../../lib/mistake-deck';
+import { recordKeyPress } from '../../lib/heatmap-data';
 
 export default function SprintReviewPage() {
   const searchParams = useSearchParams();
@@ -48,6 +49,7 @@ export default function SprintReviewPage() {
         engine.processBackspace();
       } else if (e.key.length === 1) {
         const correct = engine.processInput(e.key);
+        recordKeyPress(e.key.toLowerCase(), !correct);
         if (!correct) {
           const currentWord = engine.getCurrentWord();
           if (currentWord && !newMistakes.includes(currentWord)) {

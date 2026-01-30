@@ -5,6 +5,7 @@ import { TypingEngine, TypingState } from '../../lib/typing-engine';
 import { getSentences, Sentence, LENGTH_FILTERS } from '../../lib/sentence-utils';
 import Confetti from 'react-confetti';
 import { addMistake } from '../../lib/mistake-deck';
+import { recordKeyPress, KeyStats } from '../../lib/heatmap-data';
 
 export default function AccuracyPracticePage() {
   const [currentSentenceIndex, setCurrentSentenceIndex] = useState(0);
@@ -18,6 +19,7 @@ export default function AccuracyPracticePage() {
   const [mistakePositions, setMistakePositions] = useState<{ index: number; char: string }[]>([]);
   const [isPerfect, setIsPerfect] = useState(false);
   const [showResult, setShowResult] = useState(false);
+  const [sessionStats, setSessionStats] = useState<{ [key: string]: KeyStats }>({});
 
   const currentSentence = sentences[currentSentenceIndex];
 
@@ -27,6 +29,10 @@ export default function AccuracyPracticePage() {
   const [stats, setStats] = useState(engine.getStats());
 
   const resetSentence = useCallback(() => {
+    // Save current session stats before resetting
+    if (Object.keys(sessionStats).length > 0) {
+        sessionStorage.setItem('sessionHeatmap', JSON.stringify(sessionStats));
+    }
     const newEngine = new TypingEngine(currentSentence.text);
     setEngine(newEngine);
     setTypingStates(newEngine.getTypingStates());
@@ -35,7 +41,8 @@ export default function AccuracyPracticePage() {
     setShowResult(false);
     setIsPerfect(false);
     setMistakePositions([]);
-  }, [currentSentence.text]);
+    setSessionStats({}); // Reset for new sentence
+  }, [currentSentence.text, sessionStats]);
 
   useEffect(() => {
     resetSentence();
@@ -56,6 +63,19 @@ export default function AccuracyPracticePage() {
       } else if (e.key.length === 1) {
         const correct = engine.processInput(e.key);
         hasMistake = !correct;
+        recordKeyPress(e.key.toLowerCase(), hasMistake);
+
+        // Update session stats
+        setSessionStats(prev => {
+            const newStats = {...prev};
+            if (!newStats[e.key.toLowerCase()]) {
+                newStats[e.key.toLowerCase()] = { totalPress: 0, errorPress: 0 };
+            }
+            newStats[e.key.toLowerCase()].totalPress++;
+            if(hasMistake) newStats[e.key.toLowerCase()].errorPress++;
+            return newStats;
+        });
+
         if (hasMistake) {
             const currentWord = engine.getCurrentWord();
             if(currentWord) addMistake(currentWord, 'accuracy-practice');
@@ -79,12 +99,13 @@ export default function AccuracyPracticePage() {
         const finalStats = engine.getStats();
         setIsPerfect(finalStats.mistakes === 0);
         setShowResult(true);
+        sessionStorage.setItem('sessionHeatmap', JSON.stringify(sessionStats));
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [engine, restartOnMistake, disableBackspace, resetSentence]);
+  }, [engine, restartOnMistake, disableBackspace, resetSentence, sessionStats]);
 
   const applyFilters = () => {
     const filteredSentences = getSentences({

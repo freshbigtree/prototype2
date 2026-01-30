@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import Navigation from "@/components/navigation";
+import { SettingsProvider } from "@/context/SettingsContext";
+import SettingsPanel from "@/components/SettingsPanel";
 
 export const metadata: Metadata = {
   title: "타자/필사 웹앱",
@@ -15,8 +17,11 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <body>
-        <Navigation />
-        <main>{children}</main>
+        <SettingsProvider>
+          <SettingsPanel />
+          <Navigation />
+          <main>{children}</main>
+        </SettingsProvider>
       </body>
     </html>
   );

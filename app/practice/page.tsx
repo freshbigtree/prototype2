@@ -5,6 +5,7 @@ import { TypingEngine, TypingState } from '../../lib/typing-engine';
 import { getSentences, Sentence, LENGTH_FILTERS, getDifficulty } from '../../lib/sentence-utils';
 import CustomTextModal from '../../components/CustomTextModal';
 import { useSettings } from '../../context/SettingsContext';
+import { saveSessionData } from '../../lib/stats-utils';
 
 export default function PracticePage() {
   const { fontSize, lineHeight, fontFamily } = useSettings();
@@ -42,12 +43,22 @@ export default function PracticePage() {
 
       setTypingStates([...engine.getTypingStates()]);
       setCursorPosition(engine.getCursorPosition());
-      setStats({ ...engine.getStats() });
+      const currentStats = engine.getStats();
+      setStats({ ...currentStats });
+
+      if (engine.isFinished()) {
+        saveSessionData({
+          wpm: currentStats.wpm,
+          accuracy: currentStats.accuracy,
+          charCount: currentSentence.text.length,
+          mode: 'practice',
+        });
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [engine]);
+  }, [engine, currentSentence.text.length]);
 
   const applyFilters = () => {
     const filteredSentences = getSentences({
@@ -70,12 +81,17 @@ export default function PracticePage() {
   };
 
   const handleNextSentence = () => {
-    if (currentSentenceIndex < sentences.length - 1) {
-      setCurrentSentenceIndex(currentSentenceIndex + 1);
-    } else {
-      if (sentences.length > 1) {
-        applyFilters();
+    if (engine.isFinished()) {
+      if (currentSentenceIndex < sentences.length - 1) {
+        setCurrentSentenceIndex(currentSentenceIndex + 1);
+      } else {
+        if (sentences.length > 1) {
+          applyFilters();
+        }
       }
+    } else {
+      // 문장 완성 전에 다음으로 넘어가려고 할 때
+      alert("현재 문장을 먼저 완성해주세요.");
     }
   };
 
@@ -115,7 +131,7 @@ export default function PracticePage() {
       
       {showFilters && (
         <div className="p-4 border rounded-md mt-2 bg-gray-50 dark:bg-gray-800">
-          {/* ... filter options ... */}
+          {/* 필터 옵션 UI 구현 예정 */}
         </div>
       )}
 
@@ -130,11 +146,40 @@ export default function PracticePage() {
       </div>
 
       <div className="mt-4 flex justify-between items-center">
-        {/* ... stats and next sentence button ... */}
+        <div className="flex gap-4">
+          <div className="text-2xl">
+            <span className="font-semibold">WPM:</span> {stats.wpm.toFixed(0)}
+          </div>
+          <div className="text-2xl">
+            <span className="font-semibold">정확도:</span> {stats.accuracy.toFixed(1)}%
+          </div>
+        </div>
+        <button 
+          onClick={handleNextSentence}
+          className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:bg-gray-400"
+          disabled={!engine.isFinished()}
+        >
+          다음 문장
+        </button>
       </div>
 
       <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-4">
-        {/* ... accuracy and mistakes ... */}
+        <div className="p-4 bg-gray-100 dark:bg-gray-800 rounded-lg">
+            <h4 className="text-sm text-gray-500">정확도</h4>
+            <p className="text-2xl font-bold">{stats.accuracy.toFixed(1)}%</p>
+        </div>
+        <div className="p-4 bg-gray-100 dark:bg-gray-800 rounded-lg">
+            <h4 className="text-sm text-gray-500">총 타수</h4>
+            <p className="text-2xl font-bold">{stats.totalChars}</p>
+        </div>
+        <div className="p-4 bg-gray-100 dark:bg-gray-800 rounded-lg">
+            <h4 className="text-sm text-gray-500">오타</h4>
+            <p className="text-2xl font-bold">{stats.mistakes}</p>
+        </div>
+        <div className="p-4 bg-gray-100 dark:bg-gray-800 rounded-lg">
+            <h4 className="text-sm text-gray-500">경과 시간</h4>
+            <p className="text-2xl font-bold">{(stats.elapsedTime / 1000).toFixed(1)}s</p>
+        </div>
       </div>
     </div>
   );

@@ -94,9 +94,7 @@ export class TypingEngine {
     };
   }
 
-  // ... (getCurrentWord and getStats can remain similar, but adapted)
   getCurrentWord(): string | null {
-    // Simplified version, can be improved
     const cursor = this.getCursorPosition();
     const textBeforeCursor = this.targetText.substring(0, cursor);
     const words = textBeforeCursor.split(' ');
@@ -104,12 +102,37 @@ export class TypingEngine {
   }
 
   getStats() {
-    const mistakes = this.eventLog.filter(e => e.type === 'input' && !e.correct).length;
+    if (this.startTime === null) {
+      return {
+        wpm: 0,
+        accuracy: 100,
+        mistakes: 0,
+        totalChars: 0,
+        elapsedTime: 0,
+      };
+    }
+
+    const elapsedTime = performance.now() - this.startTime;
+    const minutes = elapsedTime / 1000 / 60;
+    
     const totalChars = this.userInput.length;
-    const accuracy = totalChars > 0 ? ((totalChars - mistakes) / totalChars) * 100 : 100;
+    const correctChars = this.userInput.split('').filter((char, i) => {
+      return i < this.targetText.length && char === this.targetText[i];
+    }).length;
+    
+    const mistakes = totalChars - correctChars;
+    
+    // WPM is based on correctly typed characters (a "word" is 5 chars)
+    const wpm = minutes > 0 ? (correctChars / 5) / minutes : 0;
+
+    const accuracy = totalChars > 0 ? (correctChars / totalChars) * 100 : 100;
+
     return {
-        mistakes,
-        accuracy,
+      wpm,
+      accuracy,
+      mistakes,
+      totalChars,
+      elapsedTime,
     };
   }
 }

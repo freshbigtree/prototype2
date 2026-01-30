@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useCallback } from 'react';
 import { TypingEngine, TypingState } from '../../lib/typing-engine';
 import { getSentences, Sentence, LENGTH_FILTERS } from '../../lib/sentence-utils';
 import Confetti from 'react-confetti';
+import { addMistake } from '../../lib/mistake-deck';
 
 export default function AccuracyPracticePage() {
   const [currentSentenceIndex, setCurrentSentenceIndex] = useState(0);
@@ -53,7 +54,13 @@ export default function AccuracyPracticePage() {
         }
         engine.processBackspace();
       } else if (e.key.length === 1) {
-        hasMistake = !engine.processInput(e.key);
+        const correct = engine.processInput(e.key);
+        hasMistake = !correct;
+        if (hasMistake) {
+            const currentWord = engine.getCurrentWord();
+            if(currentWord) addMistake(currentWord, 'accuracy-practice');
+        }
+
         if (hasMistake && disableBackspace) {
             setMistakePositions(prev => [...prev, { index: engine.getCursorPosition() - 1, char: e.key }]);
         }

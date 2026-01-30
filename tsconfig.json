@@ -16,6 +16,7 @@
     "isolatedModules": true,
     "jsx": "preserve",
     "incremental": true,
+    "downlevelIteration": true, // 추가된 옵션
     "plugins": [
       {
         "name": "next"

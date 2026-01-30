@@ -12,6 +12,9 @@ export default function AccuracyPracticePage() {
   const [lengthFilters, setLengthFilters] = useState<Array<keyof typeof LENGTH_FILTERS>>([]);
   const [difficultyFilters, setDifficultyFilters] = useState<Array<'easy' | 'medium' | 'hard'>>([]);
   const [restartOnMistake, setRestartOnMistake] = useState(true);
+  const [disableBackspace, setDisableBackspace] = useState(false);
+  const [showBackspaceToast, setShowBackspaceToast] = useState(false);
+  const [mistakePositions, setMistakePositions] = useState<{ index: number; char: string }[]>([]);
   const [isPerfect, setIsPerfect] = useState(false);
   const [showResult, setShowResult] = useState(false);
 
@@ -30,6 +33,7 @@ export default function AccuracyPracticePage() {
     setStats(newEngine.getStats());
     setShowResult(false);
     setIsPerfect(false);
+    setMistakePositions([]);
   }, [currentSentence.text]);
 
   useEffect(() => {
@@ -42,12 +46,20 @@ export default function AccuracyPracticePage() {
 
       let hasMistake = false;
       if (e.key === 'Backspace') {
+        if (disableBackspace) {
+          setShowBackspaceToast(true);
+          setTimeout(() => setShowBackspaceToast(false), 2000);
+          return;
+        }
         engine.processBackspace();
       } else if (e.key.length === 1) {
         hasMistake = !engine.processInput(e.key);
+        if (hasMistake && disableBackspace) {
+            setMistakePositions(prev => [...prev, { index: engine.getCursorPosition() - 1, char: e.key }]);
+        }
       }
 
-      if (restartOnMistake && hasMistake) {
+      if (restartOnMistake && hasMistake && !disableBackspace) {
         resetSentence();
         return;
       }
@@ -65,7 +77,7 @@ export default function AccuracyPracticePage() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [engine, restartOnMistake, resetSentence]);
+  }, [engine, restartOnMistake, disableBackspace, resetSentence]);
 
   const applyFilters = () => {
     const filteredSentences = getSentences({
@@ -108,6 +120,11 @@ export default function AccuracyPracticePage() {
   return (
     <div className="container mx-auto p-4 flex flex-col items-center">
        {isPerfect && showResult && <Confetti />} 
+       {showBackspaceToast && (
+        <div className="fixed bottom-10 right-10 bg-gray-800 text-white px-4 py-2 rounded-md shadow-lg">
+            백스페이스는 비활성화되어 있습니다.
+        </div>
+       )}
 
       <h1 className="text-3xl font-bold mb-4">정확도 우선 모드</h1>
       
@@ -128,6 +145,14 @@ export default function AccuracyPracticePage() {
                     onChange={() => setRestartOnMistake(!restartOnMistake)}
                     />
                     <span className="ml-2">오타 발생 시 재시작</span>
+                </label>
+                <label className="inline-flex items-center">
+                    <input
+                    type="checkbox"
+                    checked={disableBackspace}
+                    onChange={() => setDisableBackspace(!disableBackspace)}
+                    />
+                    <span className="ml-2">백스페이스 제한 (챌린지)</span>
                 </label>
             </div>
             <div className="mb-4">
@@ -183,6 +208,18 @@ export default function AccuracyPracticePage() {
                 {isPerfect ? "🎉 Perfect! 🎉" : "🤔 Not Perfect"}
             </h2>
             <p className="mt-2 text-gray-600">완벽하게 문장을 입력했습니다. 정말 대단해요!</p>
+            {mistakePositions.length > 0 && !isPerfect && (
+                <div className="mt-4">
+                    <h3 className="font-semibold text-lg text-red-600">오타 위치:</h3>
+                    <ul className="list-disc list-inside text-left">
+                        {mistakePositions.map((mistake, i) => (
+                            <li key={i}>
+                                인덱스 {mistake.index}: '{currentSentence.text[mistake.index]}' 대신 '{mistake.char}' 입력
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
         </div>
       )}
 
